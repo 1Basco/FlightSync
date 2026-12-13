@@ -5,6 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
+from languages import LANGUAGES, translate, load_language, save_language
 from layouts import SIZES, MODES, geometry
 from motor import run, EXT
 
@@ -20,7 +21,19 @@ def window():
     frame=ttk.Frame(root,padding=24)
     frame.pack(fill="both",expand=True)
     frame.columnconfigure(0,weight=1)
-    ttk.Label(frame,text="VooSync",font=("Segoe UI Semibold",23)).grid(sticky="w")
+    language = load_language()
+    def tr(text):
+        return translate(language, text)
+
+    header = ttk.Frame(frame)
+    header.grid(sticky="ew")
+    ttk.Label(header,text="VooSync",font=("Segoe UI Semibold",23)).pack(side="left")
+    picker = ttk.Combobox(header, name="language", state="readonly", values=tuple(LANGUAGES), width=18)
+    picker.current(list(LANGUAGES.values()).index(language))
+    picker.pack(side="right")
+    ttk.Label(header,text="Idioma").pack(side="right",padx=8)
+    layouts = (*MODES, "Todos")
+    last_result = None
     ttk.Label(frame,text="Sincronize os voos e abra as duas câmeras no DaVinci Resolve.").grid(sticky="w",pady=(0,18))
     selections=[[],[]]
     buttons=[]
@@ -37,11 +50,11 @@ def window():
                 return
             files=[p for p in Path(path).iterdir() if p.suffix.lower() in EXT and p.is_file()]
         else:
-            files=list(map(Path,filedialog.askopenfilenames(filetypes=[("Vídeos"," ".join("*"+s for s in sorted(EXT)))])))
+            files=list(map(Path,filedialog.askopenfilenames(filetypes=[(tr("Vídeos")," ".join("*"+s for s in sorted(EXT)))])))
             if not files:
                 return
         selections[i]=files
-        paths[i].set(f"{len(files)} vídeos  •  {files[0].parent.name}" if files else "Pasta sem vídeos")
+        refresh_path(i)
         start.configure(state="normal" if all(selections) else "disabled")
 
     for i,title in enumerate(("1   Câmera do drone","2   Segunda câmera")):
@@ -65,7 +78,7 @@ def window():
     camera=tk.StringVar(value="DVR")
     mode=tk.StringVar(value="PiP")
     ratio=tk.StringVar(value="1:1")
-    menus=[]
+    menus=[picker]
     for i,(title,var,values) in enumerate([
             ("Segunda câmera",camera,("DVR","Stickcam")),
             ("Layout",mode,(*MODES,"Todos")),("Formato",ratio,tuple(SIZES))]):
@@ -75,6 +88,9 @@ def window():
         menus.append(box)
     canvas=tk.Canvas(panel,width=205,height=112,bg="#162534",highlightthickness=0)
     canvas.grid(row=0,column=2,rowspan=3,padx=16)
+    def selected_layout():
+        return next((key for key in layouts if mode.get()==tr(key)), "PiP")
+
     def preview(*args):
         canvas.delete("all")
         w,h=SIZES[ratio.get()]
@@ -82,12 +98,12 @@ def window():
         w,h=w*factor,h*factor
         cx,cy=102,56
         canvas.create_rectangle(cx-w/2,cy-h/2,cx+w/2,cy+h/2,fill="black",outline="")
-        if mode.get() in ("Todos","Só sincronizar"):
-            text="4 layouts" if mode.get()=="Todos" else "2 faixas"
+        if selected_layout() in ("Todos","Só sincronizar"):
+            text="4 layouts" if selected_layout()=="Todos" else tr("2 faixas")
             canvas.create_text(cx,cy,text=text,fill="white",font=("Segoe UI",8))
             return
         for lane,aspect,color in [(1,4/3,"#4686B0"),(2,16/9,"#F4B95D")]:
-            x,y,scale=geometry(mode.get(),ratio.get(),lane,dict(width=aspect,height=1))
+            x,y,scale=geometry(selected_layout(),ratio.get(),lane,dict(width=aspect,height=1))
             x,y=cx+x*h/100,cy-y*h/100
             a=min(w,h*aspect)*scale/2
             b=a/aspect
@@ -111,6 +127,7 @@ def window():
     controls.grid(sticky="ew",pady=14)
 
     def poll():
+        nonlocal last_result
         while not events.empty():
             kind,value=events.get()
             if kind=="progress":
@@ -122,23 +139,26 @@ def window():
             for b in buttons:
                 b.configure(state="normal")
             if kind=="error":
-                status.set("Não foi possível concluir a análise.")
+                status.set(tr("Não foi possível concluir a análise."))
                 messagebox.showerror("VooSync",value)
             else:
                 result[0],n,left=value
-                status.set(f"{n} voo(s) • {left} arquivo(s) sem par. Importe o arquivo .fcpxml no Resolve.")
+                last_result = (n,left)
+                refresh_status()
                 show.configure(state="normal")
                 os.startfile(result[0])
             return
         root.after(150,poll)
 
     def launch():
+        nonlocal last_result
+        last_result = None
         for b in buttons+[show]:
             b.configure(state="disabled")
         bar.start()
-        status.set("Preparando análise…")
+        status.set(tr("Preparando análise…"))
         dest=destination.get()
-        options = (mode.get(),ratio.get(),camera.get())
+        options = (selected_layout(),ratio.get(),camera.get(),language)
         for menu in menus:
             menu.configure(state="disabled")
         def work():
@@ -154,6 +174,46 @@ def window():
     buttons.append(start)
     show=ttk.Button(controls,text="Abrir resultado",command=lambda:os.startfile(result[0]),state="disabled")
     show.pack(side="left",padx=10)
+    def refresh_path(i):
+        files = selections[i]
+        if files:
+            label = "Videos" if language=="en" else "Vídeos"
+            paths[i].set(f"{label}: {len(files)}  •  {files[0].parent.name}")
+        else:
+            paths[i].set(tr("Nenhum vídeo selecionado"))
+
+    def refresh_status():
+        if last_result is None:
+            status.set(tr("Os vídeos ficam no computador. Só os projetos e o resumo serão salvos."))
+        else:
+            n,left = last_result
+            status.set(f"Flights: {n} • Unmatched files: {left}. Import the .fcpxml file into Resolve."
+                       if language=="en" else f"Voos: {n} • Arquivos sem par: {left}. Importe o .fcpxml no Resolve.")
+
+    def static_labels(parent):
+        for child in parent.winfo_children():
+            if isinstance(child,(ttk.Label,ttk.Button,ttk.LabelFrame)) and not (
+                    "textvariable" in child.keys() and str(child.cget("textvariable"))):
+                yield child,child.cget("text")
+            yield from static_labels(child)
+
+    labels = list(static_labels(frame))
+    def change_language(event=None):
+        nonlocal language
+        layout = selected_layout()
+        language = LANGUAGES[picker.get()]
+        for widget,key in labels:
+            widget.configure(text=tr(key))
+        menus[2].configure(values=[tr(key) for key in layouts])
+        mode.set(tr(layout))
+        for i in range(2):
+            refresh_path(i)
+        refresh_status()
+        if event is not None:
+            save_language(language)
+
+    picker.bind("<<ComboboxSelected>>",change_language)
+    change_language()
     root.update_idletasks()
     root.minsize(max(655,root.winfo_reqwidth()),max(635,root.winfo_reqheight()+25))
     return root

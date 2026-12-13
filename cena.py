@@ -3,7 +3,7 @@ import av
 from pathlib import Path
 
 
-def signature(path):
+def signature(path,language="pt"):
     values=[]
     with av.open(str(path)) as container:
         stream=container.streams.video[0]
@@ -21,7 +21,7 @@ def signature(path):
             values.append(small.to_ndarray())
             target+=1
     if not values:
-        raise ValueError(f"Sem imagens em {path}")
+        raise ValueError(f"No frames in {path}" if language=="en" else f"Sem imagens em {path}")
     frames=np.array(values,dtype=float)
     x = frames[:,3:21,4:28].reshape(-1,6,3,8,3).mean((2,4)).reshape(-1,48)
     x = (x-x.mean(1,keepdims=True))/(x.std(1,keepdims=True)+10)

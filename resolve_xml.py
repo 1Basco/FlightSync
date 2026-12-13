@@ -28,7 +28,7 @@ def time(frames):
     return str(Fraction(frames,60))+"s"
 
 
-def write(folder, jobs, name, mode, ratio):
+def write(folder, jobs, name, mode, ratio, language="pt"):
     xml = ET.Element("fcpxml",version="1.9")
     resources = add(xml,"resources")
     w,h=SIZES[ratio]
@@ -42,7 +42,7 @@ def write(folder, jobs, name, mode, ratio):
     cursor = 0
     for index,job in enumerate(jobs):
         if index:
-            add(spine,"gap",name="Intervalo",offset=time(cursor),start="0s",duration="1s")
+            add(spine,"gap",name="Interval" if language=="en" else "Intervalo",offset=time(cursor),start="0s",duration="1s")
             cursor += 60
         length = job["frames"]
         gap = add(spine,"gap",name=job["folder"],offset=time(cursor),start="0s",duration=time(length))
@@ -92,7 +92,7 @@ def write(folder, jobs, name, mode, ratio):
                 if pos==length:
                     break
             if pos<length-1:
-                raise ValueError(f"{role}: faltam {length-pos} quadros")
+                raise ValueError(f"{role}: missing {length-pos} frames" if language=="en" else f"{role}: faltam {length-pos} quadros")
         cursor += length
     ET.indent(xml)
     output = folder/(name+".fcpxml")
@@ -100,7 +100,7 @@ def write(folder, jobs, name, mode, ratio):
     print(output)
 
 
-def projects(folder,jobs,mode="PiP",ratio="1:1",camera="DVR"):
+def projects(folder,jobs,mode="PiP",ratio="1:1",camera="DVR",language="pt"):
     pairs = [dict(j) for j in jobs if "DVR" in j["tracks"]]
     for j in pairs:
         for role in ("HD","DVR"):
@@ -109,8 +109,9 @@ def projects(folder,jobs,mode="PiP",ratio="1:1",camera="DVR"):
             limit=sum(int(float(Fraction(probe(path)[0]["duration"]))*60/speed) for path in t["files"])
             j["frames"]=min(j["frames"],limit-t["skip"])
     for layout in (MODES if mode=="Todos" else [mode]):
-        suffix=f"{MODES[layout]}_{ratio.replace(':','x')}_{camera}"
-        write(folder,pairs,"FPV_"+suffix,layout,ratio)
+        label = "Side_by_Side" if language=="en" and layout=="Lado a lado" else MODES[layout]
+        suffix=f"{label}_{ratio.replace(':','x')}_{camera}"
+        write(folder,pairs,"FPV_"+suffix,layout,ratio,language)
         for j in pairs:
             (folder/j["folder"]).mkdir(exist_ok=True)
-            write(folder/j["folder"],[j],j["folder"]+"_"+suffix,layout,ratio)
+            write(folder/j["folder"],[j],j["folder"]+"_"+suffix,layout,ratio,language)

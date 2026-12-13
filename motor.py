@@ -6,6 +6,7 @@ from tempfile import mkdtemp
 import av
 import numpy as np
 
+from languages import translate
 import som
 from cena import signature, compare, verify
 from resolve_xml import probe, projects
@@ -33,17 +34,19 @@ def groups(hd):
     return result
 
 
-def run(hd,dvr,destination,progress=print,mode="PiP",ratio="1:1",camera="DVR"):
+def run(hd,dvr,destination,progress=print,mode="PiP",ratio="1:1",camera="DVR",language="pt"):
+    def tr(text):
+        return translate(language,text)
     probe.cache_clear()
     hd,dvr = set(map(Path,hd)),set(map(Path,dvr))
     if not hd or not dvr or hd & dvr:
-        raise ValueError("Escolha arquivos diferentes para a câmera e os óculos.")
+        raise ValueError(tr("Escolha arquivos diferentes para a câmera e os óculos."))
     done=0
     def read(p):
         nonlocal done
         done+=1
         progress(f"{done}/{len(hd)+len(dvr)}  •  {p.name}")
-        return som.sound(p) if camera=="Stickcam" else signature(p)
+        return som.sound(p,language) if camera=="Stickcam" else signature(p,language)
     sources=[]
     for group in groups(hd):
         proxies=[p.with_suffix(".LRF") for p in group]
@@ -76,27 +79,27 @@ def run(hd,dvr,destination,progress=print,mode="PiP",ratio="1:1",camera="DVR"):
         n=min(sum(int(duration(p)*60) for p in group)-a,int(duration(d)*60/fit["rate"])-b)
         if n<=0:
             continue
-        jobs.append(dict(folder=f"Voo_{len(jobs)+1:03}",frames=n,tracks={
+        jobs.append(dict(folder=f"{tr('Voo')}_{len(jobs)+1:03}",frames=n,tracks={
             "HD":dict(files=list(map(str,group)),skip=a),
             "DVR":dict(files=[str(d)],skip=b,fit=fit)}))
         used.update([*group,d])
     if not jobs:
         if camera=="Stickcam":
-            raise ValueError("Nenhum áudio em comum confirmado. Use gravações com pelo menos 10 segundos de som compartilhado.")
-        raise ValueError("Nenhum par confirmado. Use vídeos com pelo menos 45 segundos de cenas em comum.")
+            raise ValueError(tr("Nenhum áudio em comum confirmado. Use gravações com pelo menos 10 segundos de som compartilhado."))
+        raise ValueError(tr("Nenhum par confirmado. Use vídeos com pelo menos 45 segundos de cenas em comum."))
     out=Path(mkdtemp(prefix="VooSync_",dir=destination))
-    projects(out,jobs,mode,ratio,camera)
-    lines=[f"{camera} | {mode} | {ratio}"]
+    projects(out,jobs,mode,ratio,camera,language)
+    lines=[f"{camera} | {tr(mode)} | {ratio}"]
     for job in jobs:
         tracks=job["tracks"]
         fit=tracks["DVR"]["fit"]
         lines.append(job["folder"]+"   "+" + ".join(Path(f).name for t in tracks.values() for f in t["files"]))
         if "verified" not in fit:
-            lines.append(f"Sincronização por áudio. Diferença de {fit['lag']/60:.3f} s.")
+            lines.append(f"Audio offset: {fit['lag']/60:.3f} s." if language=="en" else f"Sincronização por áudio. Diferença de {fit['lag']/60:.3f} s.")
             continue
         last=fit["verified"][-1]/60
-        lines.append(f"Última confirmação na câmera aos {last:.1f} s. Confira o restante.")
-    lines.append("Sem par confirmado:")
+        lines.append(f"Last visual match at {last:.1f} s on the action camera. Check the remaining footage." if language=="en" else f"Última confirmação na câmera aos {last:.1f} s. Confira o restante.")
+    lines.append(tr("Sem par confirmado:"))
     lines.extend(p.name for p in sorted((hd|dvr)-used))
-    (out/"Resumo.txt").write_text("\n".join(lines),encoding="utf-8-sig")
+    (out/tr("Resumo.txt")).write_text("\n".join(lines),encoding="utf-8-sig")
     return out,len(jobs),len((hd|dvr)-used)

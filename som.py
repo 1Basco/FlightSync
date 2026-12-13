@@ -1,17 +1,17 @@
-﻿"""Match a hand camera against action-camera audio, independent of image content."""
+"""Match a hand camera against action-camera audio, independent of image content."""
 import av
 import numpy as np
 
 
-def sound(path):
+def sound(path,language="pt"):
     with av.open(str(path)) as media:
         if not media.streams.audio:
-            raise ValueError(f"Stickcam precisa de áudio nas duas câmeras. Sem áudio em {path.name}.")
+            raise ValueError(f"Stickcam matching needs audio on both cameras. No audio in {path.name}." if language=="en" else f"Stickcam precisa de áudio nas duas câmeras. Sem áudio em {path.name}.")
         sampler = av.AudioResampler(format="s16",layout="mono",rate=3000)
         chunks = [f.to_ndarray().ravel() for frame in media.decode(audio=0)
                   for f in sampler.resample(frame)]
     if not chunks:
-        raise ValueError(f"Áudio vazio em {path.name}")
+        raise ValueError(f"Empty audio in {path.name}" if language=="en" else f"Áudio vazio em {path.name}")
     samples = np.concatenate(chunks)
     samples = samples[:len(samples)//50*50].reshape(-1,50).astype(float)
     energy = np.log1p(np.sqrt(np.mean(samples**2,axis=1)))
