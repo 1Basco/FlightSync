@@ -21,7 +21,7 @@ jobs:
           python-version: '3.14.5'
           architecture: x64
       - name: Install dependencies
-        run: python -m pip install --only-binary=:all: -r requirements.txt
+        run: python -m pip install --only-binary=":all:" -r requirements.txt
       - name: Run tests
         run: python -X utf8 -m unittest -v -b
       - name: Build standalone executable
@@ -77,3 +77,4 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           gh attestation verify VooSync.exe --repo "$GITHUB_REPOSITORY"
           gh release create "$GITHUB_REF_NAME" VooSync.exe SHA256SUMS.txt --verify-tag --repo "$GITHUB_REPOSITORY" --title "VooSync $GITHUB_REF_NAME" --generate-notes
+
