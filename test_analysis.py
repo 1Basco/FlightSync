@@ -51,25 +51,51 @@ class AnalysisTests(unittest.TestCase):
                 for (at,source,size),(after,*_) in zip(cuts,cuts[1:]+[(15800,)]):
                     self.assertEqual(at+size,after)
                     for t in (at,at+size-1):
-                        shown = float(source/Fraction(fps))+(t-at)/60
+                        # Resolve plays each clip frame for frame at its nominal rate.
+                        shown = float((source+Fraction((t-at)*round(Fraction(fps)),60))/Fraction(fps))
                         self.assertLessEqual(abs(shown-(300.4+t)*rate/60),.5/float(fps)+1e-9)
-            # Never before the first or after the last source frame.
+            # Never before the first frame; stops at the end of the file.
             cuts = list(segments(0,600,-1.4,1.0,fps,int(10*fps)))
-            self.assertEqual(sum(size for *_,size in cuts),600)
+            self.assertIn(sum(size for *_,size in cuts),range(595,601))
             self.assertGreaterEqual(min(source for _,source,_ in cuts),0)
             for at,source,size in cuts:
-                self.assertLessEqual(source/Fraction(fps)+Fraction(size-1,60),10)
-            # Same-speed footage needs no cuts, whatever its frame rate.
-            self.assertEqual(len(list(segments(0,20000,7,1.0,fps))),1)
+                self.assertLess(source+Fraction((size-1)*round(Fraction(fps)),60),int(10*fps))
+            # Footage that Resolve plays at its real speed needs no cuts.
+            if fps in (60,30):
+                self.assertEqual(len(list(segments(0,20000,7,1.0,fps))),1)
 
     def test_timecode(self):
         from fractions import Fraction
         from resolve_xml import timecode
         gopro = Fraction(30000,1001)
-        self.assertEqual(timecode("08:15:38:06",gopro),(((8*60+15)*60+38)*30+6)/gopro)
-        self.assertEqual(timecode("00:01:00;02",gopro),1800/gopro)
+        self.assertEqual(timecode("08:15:38:06",gopro),((8*60+15)*60+38)*30+6)
+        self.assertEqual(timecode("00:01:00;02",gopro),1800)
         self.assertEqual(timecode(None,60),0)
         self.assertEqual(timecode("garbage",60),0)
+
+    def test_plan_follows_real_time_of_conformed_clip(self):
+        # GoPro 29.97 fps with timecode against a 60 fps DVR, 45 s apart, no clock drift.
+        from fractions import Fraction
+        from unittest.mock import patch
+        import resolve_xml
+        meta = {"hd.mp4": dict(width=2704,height=2028,duration="300",r_frame_rate="30000/1001",
+                               frames="8991",timecode="892146"),
+                "dvr.mp4": dict(width=1280,height=720,duration="280",r_frame_rate="60",
+                                frames="16800",timecode="0")}
+        job = {"frames":15000,"tracks":{"HD":dict(files=["hd.mp4"],skip=2711),
+                                       "DVR":dict(files=["dvr.mp4"],skip=0,fit=dict(lag=2711,rate=1.0))}}
+        with patch("resolve_xml.probe",side_effect=lambda p:(meta[p],None)):
+            clips, runs, length = resolve_xml.plan(job)
+            self.assertEqual(length,15000)
+            hd = clips[0]
+            self.assertEqual(hd.source.at(hd.index),str(Fraction(892146+1354,30))+"s")
+            for c,r in runs:
+                for t in (r.start,r.start+r.length-1):
+                    hd_real = hd.shown(t)/hd.source.fps
+                    dvr_real = r.shown(t)/r.source.fps
+                    self.assertLessEqual(abs(float(hd_real-45.1833-dvr_real)),1/60+1e-3)
+            # The GoPro runs 0.1 % fast, so the DVR skips a frame about every 17 s.
+            self.assertGreater(len(runs),10)
 
     def test_gopro_chapters(self):
         from motor import chapter, order
