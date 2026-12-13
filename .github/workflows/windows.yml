@@ -25,20 +25,20 @@ jobs:
       - name: Run tests
         run: python -X utf8 -m unittest -v -b
       - name: Build standalone executable
-        run: python -m PyInstaller --clean --windowed --onefile --collect-all av --name VooSync app.py
+        run: python -m PyInstaller --clean --windowed --onefile --collect-all av --name FlightSync app.py
       - name: Check startup and calculate SHA-256
         shell: pwsh
         run: |
-          $proc = Start-Process -FilePath .\dist\VooSync.exe -ArgumentList '--check' -WindowStyle Hidden -PassThru
+          $proc = Start-Process -FilePath .\dist\FlightSync.exe -ArgumentList '--check' -WindowStyle Hidden -PassThru
           if (!$proc.WaitForExit(90000) -or $proc.ExitCode -ne 0) { throw "Application startup failed" }
-          $hash = (Get-FileHash .\dist\VooSync.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  VooSync.exe" | Set-Content .\dist\SHA256SUMS.txt -Encoding ascii
-          "VooSync.exe SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+          $hash = (Get-FileHash .\dist\FlightSync.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  FlightSync.exe" | Set-Content .\dist\SHA256SUMS.txt -Encoding ascii
+          "FlightSync.exe SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: VooSync-Windows-x64
+          name: FlightSync-Windows-x64
           path: |
-            dist/VooSync.exe
+            dist/FlightSync.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0
@@ -54,11 +54,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: VooSync-Windows-x64
+          name: FlightSync-Windows-x64
       - run: sha256sum --check SHA256SUMS.txt
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: VooSync.exe
+          subject-path: FlightSync.exe
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -66,15 +66,27 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      attestations: read
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: VooSync-Windows-x64
+          name: FlightSync-Windows-x64
       - name: Publish verified build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum --check SHA256SUMS.txt
-          gh attestation verify VooSync.exe --repo "$GITHUB_REPOSITORY"
-          gh release create "$GITHUB_REF_NAME" VooSync.exe SHA256SUMS.txt --verify-tag --repo "$GITHUB_REPOSITORY" --title "VooSync $GITHUB_REF_NAME" --generate-notes
+          gh attestation verify FlightSync.exe --repo "$GITHUB_REPOSITORY"
+          title="FlightSync $GITHUB_REF_NAME"
+          options=(--generate-notes)
+          if [[ "$GITHUB_REF_NAME" == *-beta ]]; then
+            title="FlightSync ${GITHUB_REF_NAME%-beta} Beta"
+            options=(--prerelease --notes "Download FlightSync.exe below for Windows x64. No installer or Python required.
 
+          Match action camera footage with DVR or stickcam recordings and export editable DaVinci Resolve timelines. Choose picture-in-picture, stacked, side-by-side or sync-only layouts in English or Brazilian Portuguese.
+
+          This beta is built by GitHub Actions. See the README for verification instructions. The executable has no Windows Authenticode signature. Check sync and framing in Resolve before exporting.
+
+          Inspired by [FPV Sync by platy4](https://github.com/platy4/fpv-sync).")
+          fi
+          gh release create "$GITHUB_REF_NAME" FlightSync.exe SHA256SUMS.txt --verify-tag --repo "$GITHUB_REPOSITORY" --title "$title" "${options[@]}"

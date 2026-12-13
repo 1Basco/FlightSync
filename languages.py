@@ -1,10 +1,10 @@
-﻿"""Interface strings and local language preference."""
+"""Interface strings and local language preference."""
 import locale
 import os
 from pathlib import Path
 
 LANGUAGES = {"Português (Brasil)": "pt", "English": "en"}
-PREFERENCE = Path(os.environ.get("APPDATA") or Path.home()) / "VooSync" / "language.txt"
+PREFERENCE = Path(os.environ.get("APPDATA") or Path.home()) / "FlightSync" / "language.txt"
 
 EN = {
     "Sincronize os voos e abra as duas câmeras no DaVinci Resolve.": "Sync your flights and open both camera angles in DaVinci Resolve.",

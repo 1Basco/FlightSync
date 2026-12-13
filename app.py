@@ -12,7 +12,7 @@ from motor import run, EXT
 
 def window():
     root=tk.Tk()
-    root.title("VooSync  •  DaVinci Resolve")
+    root.title("FlightSync v0.3.0 Beta  •  DaVinci Resolve")
     root.geometry("716x680")
     root.minsize(655,635)
     style=ttk.Style()
@@ -27,7 +27,7 @@ def window():
 
     header = ttk.Frame(frame)
     header.grid(sticky="ew")
-    ttk.Label(header,text="VooSync",font=("Segoe UI Semibold",23)).pack(side="left")
+    ttk.Label(header,text="FlightSync",font=("Segoe UI Semibold",23)).pack(side="left")
     picker = ttk.Combobox(header, name="language", state="readonly", values=tuple(LANGUAGES), width=18)
     picker.current(list(LANGUAGES.values()).index(language))
     picker.pack(side="right")
@@ -140,7 +140,7 @@ def window():
                 b.configure(state="normal")
             if kind=="error":
                 status.set(tr("Não foi possível concluir a análise."))
-                messagebox.showerror("VooSync",value)
+                messagebox.showerror("FlightSync",value)
             else:
                 result[0],n,left=value
                 last_result = (n,left)

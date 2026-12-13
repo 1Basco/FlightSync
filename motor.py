@@ -87,7 +87,7 @@ def run(hd,dvr,destination,progress=print,mode="PiP",ratio="1:1",camera="DVR",la
         if camera=="Stickcam":
             raise ValueError(tr("Nenhum áudio em comum confirmado. Use gravações com pelo menos 10 segundos de som compartilhado."))
         raise ValueError(tr("Nenhum par confirmado. Use vídeos com pelo menos 45 segundos de cenas em comum."))
-    out=Path(mkdtemp(prefix="VooSync_",dir=destination))
+    out=Path(mkdtemp(prefix="FlightSync_",dir=destination))
     projects(out,jobs,mode,ratio,camera,language)
     lines=[f"{camera} | {tr(mode)} | {ratio}"]
     for job in jobs:

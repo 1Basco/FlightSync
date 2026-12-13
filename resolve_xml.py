@@ -33,7 +33,7 @@ def write(folder, jobs, name, mode, ratio, language="pt"):
     resources = add(xml,"resources")
     w,h=SIZES[ratio]
     add(resources,"format",id="r1",width=str(w),height=str(h),frameDuration="1/60s")
-    project = add(add(add(xml,"library"),"event",name="VooSync"),"project",name=name)
+    project = add(add(add(xml,"library"),"event",name="FlightSync"),"project",name=name)
     total = sum(job["frames"] for job in jobs)+60*(len(jobs)-1)
     seq = add(project,"sequence",format="r1",duration=time(total),tcStart="0s",
               tcFormat="NDF",audioLayout="stereo",audioRate="48k")

@@ -1,4 +1,4 @@
-﻿import tempfile
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -10,7 +10,7 @@ import languages
 class Languages(unittest.TestCase):
     def test_preference(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder)/"VooSync"/"language.txt"
+            path = Path(folder)/"FlightSync"/"language.txt"
             for code in ("en", "pt"):
                 languages.save_language(code, path)
                 self.assertEqual(languages.load_language(path), code)

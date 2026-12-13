@@ -1,15 +1,15 @@
-# VooSync
+# FlightSync
 
-VooSync matches FPV flights across a batch of action camera recordings and goggle DVR or stickcam footage. It creates editable DaVinci Resolve timelines for the full session and each matched flight. Processing stays on your computer. VooSync writes only FCPXML files and a short report, leaving the original recordings in place.
+FlightSync matches FPV flights across a batch of action camera recordings and goggle DVR or stickcam footage. It creates editable DaVinci Resolve timelines for the full session and each matched flight. Processing stays on your computer. FlightSync writes only FCPXML files and a short report, leaving the original recordings in place.
 
-**Credits** — [FPV Sync by platy4](https://github.com/platy4/fpv-sync) inspired the automatic flight matching and synchronization workflow. The original project integrates with Premiere Pro. VooSync is an independent implementation for DaVinci Resolve and is unaffiliated with the original author.
+**Credits** — [FPV Sync by platy4](https://github.com/platy4/fpv-sync) inspired the automatic flight matching and synchronization workflow. The original project integrates with Premiere Pro. FlightSync is an independent implementation for DaVinci Resolve and is unaffiliated with the original author.
 
 ## Getting started on Windows
 
-Choose **English** or **Português (Brasil)** in the top-right corner. VooSync uses your system language on first launch and remembers your selection. Switching languages keeps your selected files, camera, layout and aspect ratio.
+Choose **English** or **Português (Brasil)** in the top-right corner. FlightSync uses your system language on first launch and remembers your selection. Switching languages keeps your selected files, camera, layout and aspect ratio.
 
-1. Open the latest successful [Windows build](https://github.com/renanbsantos/FlightSync/actions/workflows/windows.yml), download the **VooSync-Windows-x64** artifact and extract the ZIP. Verify and run `VooSync.exe`. Downloading workflow artifacts requires a GitHub account. To run from source, follow the [development instructions](#development).
-2. Select the drone’s action camera footage and the second camera’s recordings. Choose individual files (**Videos**) or one folder (**Folder**) per camera. VooSync skips subfolders.
+1. Download [FlightSync.exe for Windows x64](https://github.com/renanbsantos/FlightSync/releases/download/v0.3.0-beta/FlightSync.exe) from the [v0.3.0 Beta release](https://github.com/renanbsantos/FlightSync/releases/tag/v0.3.0-beta). [Verify the download](#verify-a-download) and run the executable. No Python installation is required. To run from source, follow the [development instructions](#development).
+2. Select the drone’s action camera footage and the second camera’s recordings. Choose individual files (**Videos**) or one folder (**Folder**) per camera. FlightSync skips subfolders.
 3. Choose **DVR** to match footage by visual similarity or **Stickcam** to match by shared audio. Select a layout, aspect ratio and output folder, then click **Create projects**.
 4. In DaVinci Resolve, choose **File → Import → Timeline**. Select the session FCPXML or a single flight’s FCPXML. Keep media import and sizing information enabled. If prompted, select the resolution that matches your chosen format.
 
@@ -25,12 +25,12 @@ Choose **English** or **Português (Brasil)** in the top-right corner. VooSync u
 
 All timelines use 60 fps. The default is **1:1** (1080 × 1080). Other options include **9:16** (1080 × 1920), **4:5** (1080 × 1350), **16:9** (1920 × 1080) and **4:3** (1440 × 1080).
 
-Stacked and side-by-side layouts preserve the original framing, so black bars may appear. VooSync lowers the second camera’s audio level.
+Stacked and side-by-side layouts preserve the original framing, so black bars may appear. FlightSync lowers the second camera’s audio level.
 
 ## Experimental features and limitations
 
 - Select one secondary camera per run. DVR matching requires at least 45 seconds of similar footage. Stickcam matching requires at least 10 seconds of shared audio. Noise and clock drift can reduce accuracy.
-- Keep DJI LRF files next to their MP4 originals to speed up visual matching. VooSync joins sequentially numbered DJI chapters when their recording times are contiguous.
+- Keep DJI LRF files next to their MP4 originals to speed up visual matching. FlightSync joins sequentially numbered DJI chapters when their recording times are contiguous.
 - Check sync at the beginning and end of each flight. Position, scale and playback speed still need verification in Resolve. See `Summary.txt` (or `Resumo.txt` in Portuguese) for unmatched files.
 - Keep source recordings in place. Generated timelines contain local file paths, so exclude them from public repositories.
 
@@ -39,8 +39,8 @@ Stacked and side-by-side layouts preserve the original framing, so black bars ma
 The [Windows workflow](.github/workflows/windows.yml) runs tests, builds the executable on a GitHub-hosted runner and checks that the app starts. A separate job generates a signed build provenance attestation. To check the executable with the GitHub CLI, run the following commands from the download folder.
 
 ```powershell
-gh attestation verify .\VooSync.exe --repo renanbsantos/FlightSync --signer-workflow renanbsantos/FlightSync/.github/workflows/windows.yml
-Get-FileHash .\VooSync.exe -Algorithm SHA256
+gh attestation verify .\FlightSync.exe --repo renanbsantos/FlightSync --signer-workflow renanbsantos/FlightSync/.github/workflows/windows.yml
+Get-FileHash .\FlightSync.exe -Algorithm SHA256
 ```
 
 Compare the hash with `SHA256SUMS.txt`. The attestation identifies the build workflow and source commit. The executable does not have a Windows Authenticode signature, so SmartScreen may still show a warning.
@@ -58,7 +58,7 @@ python app.py
 To build the Windows application, run the following command.
 
 ```powershell
-python -m PyInstaller --windowed --onefile --collect-all av --name VooSync app.py
+python -m PyInstaller --windowed --onefile --collect-all av --name FlightSync app.py
 ```
 
-The build outputs the application to `dist/VooSync.exe`. VooSync uses NumPy and PyAV. PyAV includes FFmpeg shared libraries. Review the dependency licenses before redistributing binaries.
+The build outputs the application to `dist/FlightSync.exe`. FlightSync uses NumPy and PyAV. PyAV includes FFmpeg shared libraries. Review the dependency licenses before redistributing binaries.
