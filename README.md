@@ -1,4 +1,4 @@
-﻿# VooSync
+# VooSync
 
 VooSync matches FPV flights across a batch of action camera recordings and goggle DVR or stickcam footage. It creates editable DaVinci Resolve timelines for the full session and each matched flight. Processing stays on your computer. VooSync writes only FCPXML files and a short report, leaving the original recordings in place.
 
@@ -6,16 +6,16 @@ VooSync matches FPV flights across a batch of action camera recordings and goggl
 
 ## Getting started on Windows
 
-The interface is currently in Portuguese. The steps below include the labels you’ll see in the app.
+Choose **English** or **Português (Brasil)** in the top-right corner. VooSync uses your system language on first launch and remembers your selection. Switching languages keeps your selected files, camera, layout and aspect ratio.
 
-1. If you have a packaged build, extract the entire ZIP and open `VooSync.exe`. Keep the `_internal` folder next to the executable. To run from source, follow the [development instructions](#development).
-2. Select the drone’s action camera footage and the second camera’s recordings. Choose individual files (**Vídeos**) or one folder (**Pasta**) per camera. VooSync skips subfolders.
-3. Choose **DVR** to match footage by visual similarity or **Stickcam** to match by shared audio. Select a layout, aspect ratio and output folder, then click **Criar projetos** (Create projects).
+1. Open the latest successful [Windows build](https://github.com/renanbsantos/VooSync/actions/workflows/windows.yml), download the **VooSync-Windows-x64** artifact and extract the ZIP. Verify and run `VooSync.exe`. Downloading workflow artifacts requires a GitHub account. To run from source, follow the [development instructions](#development).
+2. Select the drone’s action camera footage and the second camera’s recordings. Choose individual files (**Videos**) or one folder (**Folder**) per camera. VooSync skips subfolders.
+3. Choose **DVR** to match footage by visual similarity or **Stickcam** to match by shared audio. Select a layout, aspect ratio and output folder, then click **Create projects**.
 4. In DaVinci Resolve, choose **File → Import → Timeline**. Select the session FCPXML or a single flight’s FCPXML. Keep media import and sizing information enabled. If prompted, select the resolution that matches your chosen format.
 
 ## Layouts
 
-| Layout | App label | Result |
+| Layout | Portuguese label | Result |
 | --- | --- | --- |
 | Picture-in-picture (default) | PiP | The action camera fills the frame with a centered crop. The second camera appears in the lower-right corner. |
 | Stacked | Empilhado | Action camera on top, DVR or stickcam below. |
@@ -31,8 +31,19 @@ Stacked and side-by-side layouts preserve the original framing, so black bars ma
 
 - Select one secondary camera per run. DVR matching requires at least 45 seconds of similar footage. Stickcam matching requires at least 10 seconds of shared audio. Noise and clock drift can reduce accuracy.
 - Keep DJI LRF files next to their MP4 originals to speed up visual matching. VooSync joins sequentially numbered DJI chapters when their recording times are contiguous.
-- Check sync at the beginning and end of each flight. Position, scale and playback speed still need verification in Resolve. See `Resumo.txt` for unmatched files.
+- Check sync at the beginning and end of each flight. Position, scale and playback speed still need verification in Resolve. See `Summary.txt` (or `Resumo.txt` in Portuguese) for unmatched files.
 - Keep source recordings in place. Generated timelines contain local file paths, so exclude them from public repositories.
+
+## Verify a download
+
+The [Windows workflow](.github/workflows/windows.yml) runs tests, builds the executable on a GitHub-hosted runner and checks that the app starts. A separate job generates a signed build provenance attestation. To check the executable with the GitHub CLI, run the following commands from the download folder.
+
+```powershell
+gh attestation verify .\VooSync.exe --repo renanbsantos/VooSync --signer-workflow renanbsantos/VooSync/.github/workflows/windows.yml
+Get-FileHash .\VooSync.exe -Algorithm SHA256
+```
+
+Compare the hash with `SHA256SUMS.txt`. The attestation identifies the build workflow and source commit. The executable does not have a Windows Authenticode signature, so SmartScreen may still show a warning.
 
 ## Development
 
@@ -47,7 +58,7 @@ python app.py
 To build the Windows application, run the following command.
 
 ```powershell
-python -m PyInstaller --windowed --onedir --collect-all av --name VooSync app.py
+python -m PyInstaller --windowed --onefile --collect-all av --name VooSync app.py
 ```
 
-The build outputs the application to `dist/VooSync`. VooSync uses NumPy and PyAV. PyAV includes FFmpeg shared libraries. Review the dependency licenses before redistributing binaries.
+The build outputs the application to `dist/VooSync.exe`. VooSync uses NumPy and PyAV. PyAV includes FFmpeg shared libraries. Review the dependency licenses before redistributing binaries.
