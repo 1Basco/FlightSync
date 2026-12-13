@@ -78,15 +78,16 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           gh attestation verify FlightSync.exe --repo "$GITHUB_REPOSITORY"
           title="FlightSync $GITHUB_REF_NAME"
-          options=(--generate-notes)
+          credit='**Inspired by [FPV Sync](https://github.com/platy4/fpv-sync) by [platy4](https://github.com/platy4).** Thank you, platy4, for the original Premiere Pro workflow.'
+          options=(--notes "$credit" --generate-notes)
           if [[ "$GITHUB_REF_NAME" == *-beta ]]; then
             title="FlightSync ${GITHUB_REF_NAME%-beta} Beta"
-            options=(--prerelease --notes "Download FlightSync.exe below for Windows x64. No installer or Python required.
+            options=(--prerelease --notes "$credit
+
+          Download FlightSync.exe below for Windows x64. No installer or Python required.
 
           Match action camera footage with DVR or stickcam recordings and export editable DaVinci Resolve timelines. Choose picture-in-picture, stacked, side-by-side or sync-only layouts in English or Brazilian Portuguese.
 
-          This beta is built by GitHub Actions. See the README for verification instructions. The executable has no Windows Authenticode signature. Check sync and framing in Resolve before exporting.
-
-          Inspired by [FPV Sync by platy4](https://github.com/platy4/fpv-sync).")
+          This beta is built by GitHub Actions. See the README for verification instructions. The executable has no Windows Authenticode signature. Check sync and framing in Resolve before exporting.")
           fi
           gh release create "$GITHUB_REF_NAME" FlightSync.exe SHA256SUMS.txt --verify-tag --repo "$GITHUB_REPOSITORY" --title "$title" "${options[@]}"

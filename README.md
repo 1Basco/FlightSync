@@ -1,8 +1,12 @@
 # FlightSync
 
-FlightSync matches FPV flights across a batch of action camera recordings and goggle DVR or stickcam footage. It creates editable DaVinci Resolve timelines for the full session and each matched flight. Processing stays on your computer. FlightSync writes only FCPXML files and a short report, leaving the original recordings in place.
+> **Inspired by [FPV Sync](https://github.com/platy4/fpv-sync) by [platy4](https://github.com/platy4)**
+>
+> Thank you, platy4, for showing how a whole session of FPV footage can be matched and synchronized automatically. If you edit in Premiere Pro, check out [the original FPV Sync panel](https://github.com/platy4/fpv-sync#readme).
 
-**Credits** — [FPV Sync by platy4](https://github.com/platy4/fpv-sync) inspired the automatic flight matching and synchronization workflow. The original project integrates with Premiere Pro. FlightSync is an independent implementation for DaVinci Resolve and is unaffiliated with the original author.
+FlightSync is an independent project for DaVinci Resolve and is not affiliated with platy4.
+
+FlightSync matches FPV flights across a batch of action camera recordings and goggle DVR or stickcam footage. It creates editable DaVinci Resolve timelines for the full session and each matched flight. Processing stays on your computer. FlightSync writes only FCPXML files and a short report, leaving the original recordings in place.
 
 ## Getting started on Windows
 
