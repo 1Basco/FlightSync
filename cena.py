@@ -1,0 +1,74 @@
+import numpy as np
+import av
+from pathlib import Path
+
+
+def signature(path):
+    values=[]
+    with av.open(str(path)) as container:
+        stream=container.streams.video[0]
+        stream.thread_type="AUTO"
+        target=0
+        origin=None
+        for frame in container.decode(stream):
+            if frame.time is None:
+                continue
+            if origin is None:
+                origin=frame.time
+            if frame.time-origin+0.001 < target/15:
+                continue
+            small=frame.reformat(width=32,height=24,format="gray")
+            values.append(small.to_ndarray())
+            target+=1
+    if not values:
+        raise ValueError(f"Sem imagens em {path}")
+    frames=np.array(values,dtype=float)
+    x = frames[:,3:21,4:28].reshape(-1,6,3,8,3).mean((2,4)).reshape(-1,48)
+    x = (x-x.mean(1,keepdims=True))/(x.std(1,keepdims=True)+10)
+    return x
+
+def compare(x,y):
+    n,m = len(x),len(y)
+    if min(n,m)<225: return
+    size = 1 << (n+m-2).bit_length()
+    x = x-x.mean(0)
+    y = y-y.mean(0)
+    cross = np.fft.irfft((np.fft.rfft(x,size,axis=0)*np.fft.rfft(y[::-1],size,axis=0)).sum(1),size)
+    minimum = max(225,min(n,m)//2)
+    lags = np.arange(minimum-m,n-minimum+1)
+    a,b = np.maximum(lags,0),np.maximum(-lags,0)
+    length = np.minimum(n-a,m-b)
+    def energy(z,i):
+        s = np.r_[0.,(z*z).sum(1).cumsum()]
+        return s[i+length]-s[i]
+    score = cross[lags+m-1]/np.sqrt(energy(x,a)*energy(y,b)+1e-7)
+    k = score.argmax()
+    return round(float(score[k]),3),round(float(score[k]-score[abs(lags-lags[k])>15].max(initial=0)),3),int(lags[k])*4
+
+def verify(x, y, lag):
+    # Estimate camera clock drift from independent windows.
+    positions = []
+    for start in range(max(0,lag//4), min(len(x),len(y)+lag//4)-224,225):
+        at = start-lag//4
+        lo,hi = max(0,at-20),min(len(y),at+245)
+        result = compare(x[start:start+225],y[lo:hi])
+        if not result:
+            continue
+        score, gap, shift = result
+        delta = shift+4*(start-lo)
+        if score>.22 and abs(delta-lag)<30:
+            positions.append(((start+112)*4,delta))
+    if len(positions)<3:
+        return None
+    times, offsets = np.array(positions).T
+    slope, intercept = np.polyfit(times,offsets,1)
+    keep = abs(offsets-(slope*times+intercept))<=5
+    if keep.sum()<3:
+        return None
+    slope, intercept = np.polyfit(times[keep],offsets[keep],1)
+    if abs(slope)>.003:
+        return None
+    return dict(lag=round(float(intercept)), rate=float(1-slope),
+                verified=[int(t) for t in times[keep]])
+
+

@@ -1,0 +1,11 @@
+build/
+dist/
+*.spec
+*.zip
+__pycache__/
+.venv/
+*.fcpxml
+*.mp4
+*.MP4
+*.LRF
+VooSync_*/
