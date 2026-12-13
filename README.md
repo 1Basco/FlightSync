@@ -8,7 +8,7 @@ VooSync matches FPV flights across a batch of action camera recordings and goggl
 
 Choose **English** or **Português (Brasil)** in the top-right corner. VooSync uses your system language on first launch and remembers your selection. Switching languages keeps your selected files, camera, layout and aspect ratio.
 
-1. Open the latest successful [Windows build](https://github.com/renanbsantos/VooSync/actions/workflows/windows.yml), download the **VooSync-Windows-x64** artifact and extract the ZIP. Verify and run `VooSync.exe`. Downloading workflow artifacts requires a GitHub account. To run from source, follow the [development instructions](#development).
+1. Open the latest successful [Windows build](https://github.com/renanbsantos/FlightSync/actions/workflows/windows.yml), download the **VooSync-Windows-x64** artifact and extract the ZIP. Verify and run `VooSync.exe`. Downloading workflow artifacts requires a GitHub account. To run from source, follow the [development instructions](#development).
 2. Select the drone’s action camera footage and the second camera’s recordings. Choose individual files (**Videos**) or one folder (**Folder**) per camera. VooSync skips subfolders.
 3. Choose **DVR** to match footage by visual similarity or **Stickcam** to match by shared audio. Select a layout, aspect ratio and output folder, then click **Create projects**.
 4. In DaVinci Resolve, choose **File → Import → Timeline**. Select the session FCPXML or a single flight’s FCPXML. Keep media import and sizing information enabled. If prompted, select the resolution that matches your chosen format.
@@ -39,7 +39,7 @@ Stacked and side-by-side layouts preserve the original framing, so black bars ma
 The [Windows workflow](.github/workflows/windows.yml) runs tests, builds the executable on a GitHub-hosted runner and checks that the app starts. A separate job generates a signed build provenance attestation. To check the executable with the GitHub CLI, run the following commands from the download folder.
 
 ```powershell
-gh attestation verify .\VooSync.exe --repo renanbsantos/VooSync --signer-workflow renanbsantos/VooSync/.github/workflows/windows.yml
+gh attestation verify .\VooSync.exe --repo renanbsantos/FlightSync --signer-workflow renanbsantos/FlightSync/.github/workflows/windows.yml
 Get-FileHash .\VooSync.exe -Algorithm SHA256
 ```
 
