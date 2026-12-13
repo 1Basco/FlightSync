@@ -3,6 +3,7 @@ from layouts import SIZES, MODES, geometry
 from pathlib import Path
 from functools import lru_cache
 from fractions import Fraction
+import re
 import av
 import json
 import xml.etree.ElementTree as ET
@@ -10,13 +11,36 @@ import xml.etree.ElementTree as ET
 add = ET.SubElement
 
 
+def timecode(text, rate):
+    """Seconds of the first frame from an embedded "HH:MM:SS:FF" timecode.
+
+    Cameras such as GoPro store a time-of-day timecode. Resolve links FCPXML clips
+    through it, so asset and clip start times must include it."""
+    found = re.fullmatch(r"(\d+):(\d+):(\d+)([:;.,])(\d+)", (text or "").strip())
+    if not found or not rate:
+        return Fraction(0)
+    h, m, s, separator, f = found.groups()
+    h, m, s, f = map(int, (h, m, s, f))
+    rate = Fraction(str(rate))
+    nominal = round(rate)
+    frames = ((h*60+m)*60+s)*nominal+f
+    if separator in ";," and nominal in (30, 60):
+        minutes = h*60+m
+        frames -= nominal//15*(minutes-minutes//10)
+    return frames/rate
+
+
 @lru_cache(None)
 def probe(path):
     with av.open(str(path)) as source:
         v=source.streams.video[0]
         duration = v.duration*v.time_base if v.duration else Fraction(source.duration,av.time_base)
+        rate = v.average_rate or v.guessed_rate
+        tags = [v.metadata.get("timecode"), *(s.metadata.get("timecode") for s in source.streams),
+                source.metadata.get("timecode")]
         video=dict(width=v.width,height=v.height,duration=str(duration),
-                   r_frame_rate=str(v.average_rate or v.guessed_rate))
+                   r_frame_rate=str(rate),
+                   timecode=str(timecode(next((t for t in tags if t), None), rate)))
         audio=None
         if source.streams.audio:
             a=source.streams.audio[0]
@@ -28,12 +52,23 @@ def time(frames):
     return str(Fraction(frames,60))+"s"
 
 
-def segments(first,last,skip,rate):
-    """Yield continuous runs of normal-speed frames on the 60 fps timeline."""
+def segments(first,last,skip,rate,fps=60,limit=None):
+    """Yield continuous runs of normal-speed source frames on the 60 fps timeline.
+
+    Timeline frame t should show the source at (skip+t)*rate sixtieths of a second.
+    Each run starts on a source frame (fps may be 30, 29.97, 59.94...) and plays at
+    normal speed; a new run starts once it is more than half a source frame off.
+    Source frames stay within 0..limit-1, holding the first or last frame if needed."""
+    fps = Fraction(fps)
+    half = 30/fps
     while first < last:
-        start = round((skip+first)*rate)
+        start = max(0,round((skip+first)*rate*fps/60))
+        if limit is not None:
+            start = min(start,limit-1)
+        base = start*60/fps
+        stop = last if limit is None else min(last,first+int(limit*60/fps-base))
         end = first+1
-        while end < last and round((skip+end)*rate)==start+end-first:
+        while end < stop and abs(float(base+end-first)-(skip+end)*rate) <= half+1e-9:
             end += 1
         yield first,start,end-first
         first = end
@@ -63,6 +98,8 @@ def write(folder, jobs, name, mode, ratio, language="pt"):
             skip, pos = track["skip"],0
             for path in track["files"]:
                 video,audio = probe(path)
+                fps = Fraction(video["r_frame_rate"])
+                tc = Fraction(video.get("timecode","0"))
                 seconds = Fraction(video["duration"])
                 source_duration = str(seconds)+"s"
                 available = int(float(seconds)*60/rate)
@@ -75,7 +112,7 @@ def write(folder, jobs, name, mode, ratio, language="pt"):
                     add(resources,"format",id=fmt,width=str(video["width"]),height=str(video["height"]),
                         frameDuration=str(1/Fraction(video["r_frame_rate"]))+"s")
                     asset = add(resources,"asset",id=refs[path],name=Path(path).name,
-                                start="0s",duration=source_duration,hasVideo="1",format=fmt)
+                                start=str(tc)+"s",duration=source_duration,hasVideo="1",format=fmt)
                     if audio:
                         asset.attrib.update(hasAudio="1",audioSources="1",audioChannels=str(audio["channels"]),
                                             audioRate=audio["sample_rate"])
@@ -87,19 +124,23 @@ def write(folder, jobs, name, mode, ratio, language="pt"):
                 # Represent clock drift as single-frame trims at normal speed.
                 clips = []
                 if lane == 1:
-                    fps = Fraction(video["r_frame_rate"])
+                    # Start on a source frame; the DVR absorbs the rounding (late = HD
+                    # sixtieths shown ahead of the analysed position).
                     origin = round(Fraction(skip,60)*fps)/fps
+                    late = float(origin*60-skip)
                     clip = add(spine,"asset-clip",ref=refs[path],name=Path(path).name,
-                               offset=time(cursor+pos),start=str(origin)+"s",duration=time(count))
-                    primary.append((pos,pos+count,origin,clip))
+                               offset=time(cursor+pos),start=str(tc+origin)+"s",duration=time(count))
+                    primary.append((pos,pos+count,tc+origin,late,clip))
                     clips.append(clip)
                 else:
-                    for begin,end,origin,parent in primary:
+                    for begin,end,origin,late,parent in primary:
                         first,last = max(begin,pos),min(end,pos+count)
-                        for at,source,nframes in segments(first,last,skip-pos,rate):
+                        frames = int(seconds*fps)
+                        for at,source,nframes in segments(first,last,skip-pos+late,rate,fps,frames):
+                            # Connected clip offsets are in the parent's source time.
                             offset = origin + Fraction(at-begin,60)
                             clips.append(add(parent,"asset-clip",ref=refs[path],name=Path(path).name,
-                                             lane="1",offset=str(offset)+"s",start=time(source),
+                                             lane="1",offset=str(offset)+"s",start=str(tc+source/fps)+"s",
                                              duration=time(nframes)))
                 for clip in clips:
                     placement = geometry(mode,ratio,lane,video)

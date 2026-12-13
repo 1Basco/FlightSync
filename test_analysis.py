@@ -41,11 +41,45 @@ class AnalysisTests(unittest.TestCase):
             with patch("signal_cache.directory",return_value=p):
                 self.assertEqual(signal_cache.cached(p,"audio",lambda: np.ones(2)).size,2)
     def test_normal_speed_dvr_segments(self):
+        from fractions import Fraction
         from resolve_xml import segments
-        for rate in (0.999,1.001,1.0):
-            cuts = list(segments(125,15800,300,rate))
-            frames = [source+i for _,source,size in cuts for i in range(size)]
-            self.assertEqual(frames,[round((300+i)*rate) for i in range(125,15800)])
+        for fps in (60,Fraction(60000,1001),30,Fraction(30000,1001)):
+            for rate in (0.999,1.001,1.0,1.00016):
+                cuts = list(segments(125,15800,300.4,rate,fps))
+                self.assertEqual(cuts[0][0],125)
+                self.assertEqual(sum(size for *_,size in cuts),15800-125)
+                for (at,source,size),(after,*_) in zip(cuts,cuts[1:]+[(15800,)]):
+                    self.assertEqual(at+size,after)
+                    for t in (at,at+size-1):
+                        shown = float(source/Fraction(fps))+(t-at)/60
+                        self.assertLessEqual(abs(shown-(300.4+t)*rate/60),.5/float(fps)+1e-9)
+            # Never before the first or after the last source frame.
+            cuts = list(segments(0,600,-1.4,1.0,fps,int(10*fps)))
+            self.assertEqual(sum(size for *_,size in cuts),600)
+            self.assertGreaterEqual(min(source for _,source,_ in cuts),0)
+            for at,source,size in cuts:
+                self.assertLessEqual(source/Fraction(fps)+Fraction(size-1,60),10)
+            # Same-speed footage needs no cuts, whatever its frame rate.
+            self.assertEqual(len(list(segments(0,20000,7,1.0,fps))),1)
+
+    def test_timecode(self):
+        from fractions import Fraction
+        from resolve_xml import timecode
+        gopro = Fraction(30000,1001)
+        self.assertEqual(timecode("08:15:38:06",gopro),(((8*60+15)*60+38)*30+6)/gopro)
+        self.assertEqual(timecode("00:01:00;02",gopro),1800/gopro)
+        self.assertEqual(timecode(None,60),0)
+        self.assertEqual(timecode("garbage",60),0)
+
+    def test_gopro_chapters(self):
+        from motor import chapter, order
+        names = ["GOPR0502.MP4","GP010501.MP4","GOPR0501.MP4","GX020600.MP4","GX010600.MP4","DJI_0003.MP4"]
+        ordered = [p.name for p in sorted(map(Path,names),key=order)]
+        self.assertEqual(ordered.index("GP010501.MP4"),ordered.index("GOPR0501.MP4")+1)
+        self.assertEqual(ordered.index("GX020600.MP4"),ordered.index("GX010600.MP4")+1)
+        self.assertEqual(chapter(Path("GP010501.MP4")),("GP",501,1))
+        self.assertEqual(chapter(Path("GOPR0501.MP4")),("GP",501,0))
+        self.assertIsNone(chapter(Path("hdz_0512.mp4")))
 
     def test_drift_lag_matches_timeline_model(self):
         # The export maps DVR = (HD - lag) * rate, in 60 fps frames.
