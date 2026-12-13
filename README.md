@@ -1,44 +1,53 @@
 ﻿# VooSync
 
-Sincronize em lote os vídeos da câmera de ação com o DVR dos óculos ou a stickcam e gere timelines editáveis para o DaVinci Resolve. A análise é local. O programa mantém os vídeos originais e grava apenas os projetos FCPXML e um resumo.
+VooSync matches FPV flights across a batch of action camera recordings and goggle DVR or stickcam footage. It creates editable DaVinci Resolve timelines for the full session and each matched flight. Processing stays on your computer. VooSync writes only FCPXML files and a short report, leaving the original recordings in place.
 
-**Inspiração e créditos** — O [FPV Sync, criado por platy4](https://github.com/platy4/fpv-sync), inspirou a ideia de identificar e sincronizar automaticamente voos de FPV. O projeto original integra-se ao Premiere Pro. O VooSync é uma implementação independente para DaVinci Resolve, sem vínculo oficial com o autor original.
+**Credits** — [FPV Sync by platy4](https://github.com/platy4/fpv-sync) inspired the automatic flight matching and synchronization workflow. The original project integrates with Premiere Pro. VooSync is an independent implementation for DaVinci Resolve and is unaffiliated with the original author.
 
-## Como usar no Windows
+## Getting started on Windows
 
-1. Extraia o ZIP e abra VooSync.exe. Mantenha a pasta `_internal` ao lado do executável. Se estiver usando o código-fonte, siga as instruções de desenvolvimento abaixo.
-2. Selecione os vídeos da câmera do drone e os da segunda câmera. É possível selecionar arquivos avulsos ou uma pasta por câmera. O programa lê apenas o primeiro nível da pasta.
-3. Marque **DVR** para comparar cenas ou **Stickcam** para comparar áudio. Escolha o layout, o formato e a pasta de saída. Clique em **Criar projetos**.
-4. No Resolve, use **File → Import → Timeline** e selecione o FCPXML da sessão ou de um voo. Mantenha ativadas a importação da mídia e das informações de tamanho. Se o editor pedir a resolução, use a do projeto escolhido.
+The interface is currently in Portuguese. The steps below include the labels you’ll see in the app.
+
+1. If you have a packaged build, extract the entire ZIP and open `VooSync.exe`. Keep the `_internal` folder next to the executable. To run from source, follow the [development instructions](#development).
+2. Select the drone’s action camera footage and the second camera’s recordings. Choose individual files (**Vídeos**) or one folder (**Pasta**) per camera. VooSync skips subfolders.
+3. Choose **DVR** to match footage by visual similarity or **Stickcam** to match by shared audio. Select a layout, aspect ratio and output folder, then click **Criar projetos** (Create projects).
+4. In DaVinci Resolve, choose **File → Import → Timeline**. Select the session FCPXML or a single flight’s FCPXML. Keep media import and sizing information enabled. If prompted, select the resolution that matches your chosen format.
 
 ## Layouts
 
-| Opção | Resultado |
-| --- | --- |
-| PiP (padrão) | A câmera principal preenche a tela com corte central. A segunda aparece no canto inferior direito. |
-| Empilhado (stack) | Action em cima, DVR ou stickcam embaixo. |
-| Lado a lado | Action à esquerda e segunda câmera à direita. |
-| Só sincronizar | Duas faixas alinhadas sem ajustes de posição ou escala. Oculte a faixa superior para ver a inferior. |
-| Todos | Quatro timelines por sessão e por voo no formato escolhido, com uma única análise. |
+| Layout | App label | Result |
+| --- | --- | --- |
+| Picture-in-picture (default) | PiP | The action camera fills the frame with a centered crop. The second camera appears in the lower-right corner. |
+| Stacked | Empilhado | Action camera on top, DVR or stickcam below. |
+| Side by side | Lado a lado | Action camera on the left, second camera on the right. |
+| Sync only | Só sincronizar | Two aligned tracks with no position or scale adjustments. Hide the upper track to see the lower one. |
+| All layouts | Todos | One analysis generates all four layouts for the session and each flight in the selected aspect ratio. |
 
-Formatos a 60 fps: **1:1** (1080×1080, padrão), **9:16** (1080×1920), **4:5** (1080×1350), **16:9** (1920×1080) e **4:3** (1440×1080). O empilhamento e o lado a lado preservam o enquadramento e podem deixar barras. O áudio da segunda câmera fica atenuado.
+All timelines use 60 fps. The default is **1:1** (1080 × 1080). Other options include **9:16** (1080 × 1920), **4:5** (1080 × 1350), **16:9** (1920 × 1080) and **4:3** (1440 × 1080).
 
-## Limites da versão experimental
+Stacked and side-by-side layouts preserve the original framing, so black bars may appear. VooSync lowers the second camera’s audio level.
 
-- Escolha uma segunda câmera por execução. O DVR precisa de pelo menos 45 segundos de cenas semelhantes. A stickcam precisa de áudio comum nas duas câmeras por pelo menos 10 segundos. Ruído ou deriva dos relógios podem afetar o resultado por áudio.
-- Os arquivos LRF da DJI aceleram a comparação visual. Deixe-os ao lado dos MP4. A união automática de capítulos considera arquivos DJI numerados com horários contíguos.
-- Confira o início e o fim de cada voo. A posição, a escala e a velocidade ainda precisam de validação dentro do Resolve. Consulte Resumo.txt para ver os arquivos sem par.
-- Não mova os originais. Os projetos contêm caminhos locais e não devem ser publicados com o código.
+## Experimental features and limitations
 
-## Desenvolvimento
+- Select one secondary camera per run. DVR matching requires at least 45 seconds of similar footage. Stickcam matching requires at least 10 seconds of shared audio. Noise and clock drift can reduce accuracy.
+- Keep DJI LRF files next to their MP4 originals to speed up visual matching. VooSync joins sequentially numbered DJI chapters when their recording times are contiguous.
+- Check sync at the beginning and end of each flight. Position, scale and playback speed still need verification in Resolve. See `Resumo.txt` for unmatched files.
+- Keep source recordings in place. Generated timelines contain local file paths, so exclude them from public repositories.
 
-Use Python 3.14 x64 com Tk no Windows em um ambiente virtual.
+## Development
+
+Use 64-bit Python 3.14 with Tk on Windows. From the repository root, run these commands in a virtual environment to install dependencies, run tests and launch the app.
 
 ```powershell
 python -m pip install -r requirements.txt
 python -m unittest -b
 python app.py
+```
+
+To build the Windows application, run the following command.
+
+```powershell
 python -m PyInstaller --windowed --onedir --collect-all av --name VooSync app.py
 ```
 
-A compilação gera `dist/VooSync`. O aplicativo usa NumPy e PyAV. O PyAV inclui bibliotecas dinâmicas FFmpeg. Consulte as licenças das dependências antes de redistribuir binários.
+The build outputs the application to `dist/VooSync`. VooSync uses NumPy and PyAV. PyAV includes FFmpeg shared libraries. Review the dependency licenses before redistributing binaries.
