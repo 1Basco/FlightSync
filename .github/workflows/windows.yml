@@ -1,0 +1,79 @@
+name: Windows build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.5'
+          architecture: x64
+      - name: Install dependencies
+        run: python -m pip install --only-binary=:all: -r requirements.txt
+      - name: Run tests
+        run: python -X utf8 -m unittest -v -b
+      - name: Build standalone executable
+        run: python -m PyInstaller --clean --windowed --onefile --collect-all av --name VooSync app.py
+      - name: Check startup and calculate SHA-256
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath .\dist\VooSync.exe -ArgumentList '--check' -WindowStyle Hidden -PassThru
+          if (!$proc.WaitForExit(90000) -or $proc.ExitCode -ne 0) { throw "Application startup failed" }
+          $hash = (Get-FileHash .\dist\VooSync.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  VooSync.exe" | Set-Content .\dist\SHA256SUMS.txt -Encoding ascii
+          "VooSync.exe SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: VooSync-Windows-x64
+          path: |
+            dist/VooSync.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  provenance:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: VooSync-Windows-x64
+      - run: sha256sum --check SHA256SUMS.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: VooSync.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: provenance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: VooSync-Windows-x64
+      - name: Publish verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh attestation verify VooSync.exe --repo "$GITHUB_REPOSITORY"
+          gh release create "$GITHUB_REF_NAME" VooSync.exe SHA256SUMS.txt --verify-tag --repo "$GITHUB_REPOSITORY" --title "VooSync $GITHUB_REF_NAME" --generate-notes
